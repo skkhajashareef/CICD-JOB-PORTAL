@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: jobportal-mysql
+  labels:
+    app: jobportal-mysql
+spec:
+  type: ClusterIP
+  selector:
+    app: jobportal-mysql
+  ports:
+    - port: 3306
+      targetPort: 3306
+
+

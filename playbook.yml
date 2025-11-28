@@ -1,0 +1,85 @@
+- hosts: all
+  become: yes
+  vars:
+    dockerhub_username: "{{ lookup('env', 'DOCKERHUB_USERNAME') | default('your-dockerhub-user', true) }}"
+    dockerhub_password: "{{ lookup('env', 'DOCKERHUB_PASSWORD') | default('', true) }}"
+    kubeconfig_path: "/home/{{ ansible_user }}/.kube/config"
+    manifests_dir: "/opt/job-portal/k8s"
+  tasks:
+    - name: Ensure apt cache is up to date
+      apt:
+        update_cache: yes
+
+    - name: Install required packages
+      apt:
+        name:
+          - apt-transport-https
+          - ca-certificates
+          - curl
+          - gnupg
+          - lsb-release
+        state: present
+
+    - name: Install Docker
+      apt:
+        name: docker.io
+        state: present
+
+    - name: Ensure Docker service is running
+      service:
+        name: docker
+        state: started
+        enabled: true
+
+    - name: Install kubectl
+      get_url:
+        url: https://dl.k8s.io/release/v1.29.4/bin/linux/amd64/kubectl
+        dest: /usr/local/bin/kubectl
+        mode: '0755'
+
+    - name: Install Helm
+      get_url:
+        url: https://get.helm.sh/helm-v3.14.4-linux-amd64.tar.gz
+        dest: /tmp/helm.tar.gz
+    - name: Extract helm
+      unarchive:
+        src: /tmp/helm.tar.gz
+        dest: /tmp
+        remote_src: yes
+    - name: Move helm binary
+      command: mv /tmp/linux-amd64/helm /usr/local/bin/helm
+      args:
+        creates: /usr/local/bin/helm
+
+    - name: Log into Docker Hub
+      docker_login:
+        username: "{{ dockerhub_username }}"
+        password: "{{ dockerhub_password }}"
+      when: dockerhub_password | length > 0
+
+    - name: Create manifests directory
+      file:
+        path: "{{ manifests_dir }}"
+        state: directory
+        mode: '0755'
+
+    - name: Sync k8s manifests
+      copy:
+        src: ../k8s/
+        dest: "{{ manifests_dir }}/"
+
+    - name: Apply Kubernetes manifests
+      command: kubectl --kubeconfig {{ kubeconfig_path }} apply -f {{ manifests_dir }}/{{ item }}
+      loop:
+        - mysql-pvc.yaml
+        - resume-pvc.yaml
+        - configmap.yaml
+        - mysql-deployment.yaml
+        - mysql-service.yaml
+        - backend-deployment.yaml
+        - backend-service.yaml
+        - backend-hpa.yaml
+        - frontend-deployment.yaml
+        - frontend-service.yaml
+
+

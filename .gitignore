@@ -1,0 +1,15 @@
+node_modules/
+dist/
+target/
+.idea/
+.vscode/
+.DS_Store
+*.log
+*.env
+backend/.env
+frontend/.env
+storage/
+backend/storage/resumes/*
+!backend/storage/resumes/.gitkeep
+
+
